@@ -1,19 +1,18 @@
 import message_manager
-import os
-from openai import OpenAI
+import client
+import config
+
 import json
 
 def main():
-    client = OpenAI(
-            api_key=os.environ["DEEPSEEK_API_KEY"],
-            base_url="https://api.deepseek.com"
-        )
-
     context=[]
     turn=0
 
-    while True:
-        
+    api_key, base_url, model_name, model_extra_body=config.config_switch("deepseek-flash")
+
+    _client=client.create_client(api_key, base_url)
+
+    while True:        
         text=input("user")
         match text:
             case "/reset":
@@ -28,14 +27,9 @@ def main():
                 turn=turn+1
                 print(f"\n第 {turn} 轮请求：{len(context)} 条消息")
                 print(json.dumps(context, ensure_ascii=False, indent=2))
-                
-                response = client.chat.completions.create(
-                        model=os.getenv("DEEPSEEK_MODEL", "deepseek-flash"),
-                        messages=context,
-                        extra_body={"thinking":{"type":"disabled"}}
-                       )
-                print(response.choices[0].message.content)
-                message_manager.add_messages(context,"assistant", response.choices[0].message.content)
+                response_content=client.model_call(_client, context, model_name, model_extra_body)
+                print(response_content)
+                message_manager.add_messages(context,"assistant", response_content)
                 
 
 if __name__=="__main__":
