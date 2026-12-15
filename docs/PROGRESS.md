@@ -65,15 +65,42 @@
 
 ## Lesson 1.5 · 函数、模块与代码重构
 
-- 状态：学习中（2026-12-04 开课）。
-- 自主实现的功能与涉及文件：待学习者提出职责划分并自主重构当前 `chat_cli.py`；目标为入口、模型请求、会话状态和配置分离，行为保持不变。
+- 状态：已验收（2026-12-04 开课并确认）。
+- 自主实现的功能与涉及文件：学习者提出先抽取客户端创建、模型回复并追加历史、用户输入处理三部分函数；已自主重构 `chat_cli.py`，新增 `client.py`、`config.py`；目标为入口、模型请求、会话状态和配置分离，行为保持不变。
 - 使用过的 Codex 提示等级与协助内容：Level 0 目标及验收、Level 1 参数/返回值、作用域、模块依赖与职责划分；独立教学示例 `examples/refactor_demo.py`。
-- 已掌握并能解释的知识：待设计、实现与验收。
+- 已掌握并能解释的知识：能结合实际模块说明 CLI 控制、客户端创建与模型回复、模型配置选择、消息历史追加及依赖关系；能判断接入不同 API 协议时需改变通信和配置模块，当前入口 profile 参数需调整、消息管理器可保持不变。补充接口稳定时入口流程可以保持不变。
 - 实际运行的命令和结果：
   - `uv --no-cache --offline run --no-sync examples/refactor_demo.py` 成功：重构前后应付金额均为 54.00 元，独立计算为 24.0。
   - 重构前 mock SDK + 固定输入验证现有 `chat_cli.main`：请求快照 1、3、1 条消息，回复可见、重置及退出均通过。无网络请求。
-- 真实 API 验证情况：Lesson 1.4 已有学习者真实运行日志；本课重构后待回归。
-- Code Review 反馈及修改：未开始。
-- 待补知识或未通过的验收项：提出模块边界与依赖方向，实现在保留行为的前提下拆分职责，回归验证并追踪关键数据流。
-- Git 版本：仍为 `62e1deb`，前四课成果及本课示例未提交。
-- 学习者确认：待确认。
+  - 重构后 mock SDK 验证同样的基线（1、3、1 条消息、回复、reset、exit）通过；测试 `DEEPSEEK_MODEL=offline-model-override` 时配置仍返回 deepseek-flash，发现环境变量覆盖行为回归。
+  - 修改后再次 mock SDK 执行同一完整循环，默认模型及 `DEEPSEEK_MODEL=offline-model-override` 均通过；模型调用返回正文，真实 API 不使用虚构模型名。
+- 真实 API 验证情况：Lesson 1.4 已有学习者真实运行日志；本课学习者明确授权真实调用。通过项目 Python 执行 `chat_cli.py`，依次发送虚构代号、询问、/reset、再次询问、/exit；模型第二次答青竹，重置后表示不知道，退出码 0。首次共三次真实请求，未输出密钥。修改后在同一授权范围再次以 DEEPSEEK_MODEL=deepseek-flash 运行三请求真实回归，第二轮答青竹，重置后表示未知，退出码 0。
+- 设计 Review：认可先提取函数；建议将纯模型调用与历史更新分离，用户输入处理应体现明确业务职责而非单纯隐藏方法名，补上独立配置职责，并在函数边界清晰后拆分模块；保留入口对单轮流程的编排。
+- Code Review 反馈及修改：默认模型真实回归和离线循环通过。配置模块硬编码模型导致 Lesson 1.4 的 DEEPSEEK_MODEL 覆盖失效（离线验证）；client.model_call 返回 SDK 原始对象，CLI 仍负责 SDK 特定字段解析，建议将解析一并移入模型通信模块并返回正文。config_switch 两个分支重复、base_url 重复赋值、入口/client 部分未使用 import 等可简化。学习者已自主修正并通过回归。配置覆盖读取仍位于 client.model_call，建议后续集中于 config；作为非阻塞设计改善点。已记录实际模块结构至 docs/ARCHITECTURE.md。
+- 待补知识或未通过的验收项：模块初步拆分已完成、默认模型功能回归通过；默认/覆盖配置、模型回复解析边界、离线及真实回归均通过；模块职责与依赖方向知识验收通过，能结合替换模型场景解释拆分原因；本课全部验收要求满足，学习者已确认。
+- Git 版本：学习者已提交前四课 `86c7f66`；Lesson 1.5 重构及进度变更尚未提交。
+- 学习者确认：2026-12-04 确认（“确认，我们继续”）。
+
+## Lesson 1.6 · 异常处理与软件可靠性
+
+- 状态：已通过（2026-12-04 开课，2026-12-15 确认）。
+- 自主实现的功能与涉及文件：学习者已将 SDK timeout=60、max_retries=1 并初步尝试 try/except；已完善 CLI 故障处理、历史一致性并自主编写超时重试测试；保留 Lesson 1.5 模块边界。
+- 使用过的 Codex 提示等级与协助内容：Level 0 故障场景/验收；Level 1 异常分类、原子更新历史、超时与有限重试、pytest 和替身；独立例 `examples/reliability_demo.py`。
+- 已掌握并能解释的知识：完成自主异常处理与 pytest 实践；理解断言、测试函数以及请求快照的结构，能编写精确的完整历史比较；2026-12-15 知识验收通过。学习者能解释临时网络故障和限流适合有限重试、认证失败应先检查凭据，以及每轮浅复制历史、仅在有效回复后提交本轮问答的原因。
+- 实际运行的命令和结果：
+  - 检查当前安装 openai 3.63.0：OpenAI 支持 timeout、max_retries（默认 2）；APITimeoutError 继承 APIConnectionError；已核对本地 SDK 异常类型和重试判定。
+  - `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q -s examples/reliability_demo.py` → 1 passed；验证成功/模拟超时/再次成功以及请求深复制快照。
+- 真实 API 验证情况：本课以离线故障验证为主，未发起真实请求。
+- Code Review 反馈及修改：以 mock SDK 离线运行当前 client.model_call，模拟 KeyError 捕获后访问未赋值 response 导致 UnboundLocalError，模拟 AuthenticationError 因异常类型未导入而引发 NameError；缺失密钥的 KeyError 实际出现在 config.config_switch，早于 model_call。教学建议让 SDK 异常传播到能控制会话状态和用户反馈的调用层，或明确返回/抛出失败信号。2026-12-05 再检查已保存版本：client.py 已移除局部吞异常逻辑、保留 timeout=60/max_retries=1，chat_cli.py 尚未增加捕获。mock model_call 模拟成功→APITimeoutError，实测 main 异常退出，历史保留孤立的第二轮 user 消息。建议首先实现临时请求历史与成功后提交，再补齐其他错误及测试。学习者新增 request_context 和成功后追加，但第 29 行误将 context.copy() 赋给 response_content，临时列表累积仅 user 消息且重置后残留；SDK 抛 APITimeoutError，except TimeoutError 未捕获（离线复现）。以内置 TimeoutError 模拟时循环可继续，但失败输入重复进入下一请求，旧 assistant 缺失。空回复分支 context.pop() 可能删除已成功消息；学习者已修正临时列表重建、APITimeoutError 捕获和空回复时不 pop。离线 mock 测试成功→SDK 超时→手动重试→再一轮，捕获消息数 1/3/3/5，第二/第三请求完全相同，最后确认成功重试只记录一次，超时提示和继续循环均通过。学习者已补 APITimeoutError/AuthenticationError/APIConnectionError/RateLimitError 的处理；mock SDK 异常对象验证四类提示和反馈，三种可恢复错误均正常继续且重试快照一致，认证失败正常退出。调试输出恢复但第 50 行仍打印正式 context 而非 request_context，待修正；配置、空值和 Ctrl+C 边界待完成。学习者已恢复正确 request_context 调试输出、使用 strip 检查空输入并尝试配置检查。离线发现缺少 key 后捕获但未结束，访问未赋值 api_key 导致 UnboundLocalError；空白 key 提示后仍创建客户端；空 choices 在 client.model_call 访问 [0] 时抛 IndexError；None/空白回复仍被提交。建议 client 负责 SDK 响应结构解析/空 choices，CLI 处理返回正文有效性和状态。学习者再次修正，缺失/空白 Key 均直接返回、空 choices 返回 None、空白输入不调用 API；实测第 76 行条件少写第二个 not，导致非空回复被拒绝而空白回复被提交。学习者报告修复，但重新读取磁盘文件时条件仍缺少第二个 not，离线正常回复断言仍失败（下一次请求消息数 1，预期 3）。待保存/修正后重新验证。后续已保存正确的双 not 判断及外层 KeyboardInterrupt 捕获；阶段性离线验证通过。
+- 测试 Review：Codex 准备 tests/test_chat_cli.py 辅助函数及单轮用例；学习者编写超时后重试测试。首次 pytest 因 Codex 提供的模拟异常请求 Mock 缺 headers 而报 TypeError，已仅修复辅助函数；再次无密钥 pytest 结果 1 passed, 1 failed，四个请求长度断言均成立，第 68 行比较第三、四次请求而非第二、三次；重试输入文本也与超时输入不同，学习者已修正，原两个测试通过。Codex 补充 tests/test_reliability.py，覆盖配置缺失/空白、SDK timeout 与 max_retries 参数、reset/exit、空输入、None/空白回复、空 choices、连接/限流/认证错误及两个 Ctrl+C 场景。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q` → 17 passed；无真实 API 调用。SDK 自动重试配置已断言，未模拟底层 HTTP 重试实际发送次数。
+- 待补知识或未通过的验收项：无密钥离线 pytest、超时后完整请求快照、其余故障边界均通过；2026-12-15 复跑 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q`，17 passed。功能与知识验收均通过，学习者已确认。
+- Git 版本：学习者已提交 Lesson 1.5 代码 `faf282d`；Lesson 1.6 改动、架构与进度文档及本课示例尚未提交。
+- 学习者确认：2026-12-15 确认 Lesson 1.6 学习成果，进入 Lesson 1.7。
+
+## Lesson 1.7 · Streaming 与结构化输出
+
+- 状态：学习中（2026-12-15 开课）。
+- 教学协助：Level 1 讲解同步迭代、生成器、逐块显示与整轮提交、JSON 解析与业务校验。提供独立示例 `examples/streaming_demo.py`。
+- 离线验证：`env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync python examples/streaming_demo.py` 运行成功。正常台词完整记录，模拟断线时只显示片段，历史保持原样。示例分别展示合法动作、未知动作与残缺 JSON，仅示范动作校验。
+- 待自主实践及验收：先实现同步流式模式并验证中断后历史一致性，再完成一次 JSON 请求及字段、类型、允许值、范围、空白和截断检查。尚未进行本课真实 API 调用、代码审查或知识验收。
+- Git 基线：HEAD 为 `faf282d`，工作区包含尚未提交的 Lesson 1.6 成果。

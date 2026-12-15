@@ -8,6 +8,8 @@ Python 软件工程与 Agent Harness Engineering 学习项目。课程路线见 
 - Lesson 1.2：离线消息管理与历史隔离。
 - Lesson 1.3：使用 HTTPX 直接发起 HTTP 请求、检查状态并解析 JSON。
 - Lesson 1.4：多轮 CLI、消息历史、重置与退出。
+- Lesson 1.5：分离 CLI、配置、通信与会话历史模块。
+- Lesson 1.6：有限重试、故障提示、成功后提交历史及离线测试。
 
 ## 运行
 
@@ -49,3 +51,11 @@ uv run message_manager.py
 两种单轮实现均默认使用 `deepseek-flash`；SDK 版本可通过 `DEEPSEEK_MODEL` 调整。独立教学示例位于 `examples/minimal_deepseek.py`。
 
 不要把真实密钥写入代码、版本库或共享日志。
+
+## 离线回归测试
+
+```bash
+env -u DEEPSEEK_API_KEY uv run --no-sync pytest -q
+```
+
+测试使用虚构输入及模型替身，不需要真实密钥或模型连接。
