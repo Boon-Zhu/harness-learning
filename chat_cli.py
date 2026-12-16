@@ -29,6 +29,9 @@ def main():
             print("配置问题")
             return
 
+        print("选择模式")
+        stream_mode=input("选择模式,使用stream输入1, 不使用stream输入0")
+
         while True:        
             
             text=input("user")
@@ -55,29 +58,56 @@ def main():
                     print(f"\n第 {turn} 轮请求：{len(request_context)} 条消息")
                     print(json.dumps(request_context, ensure_ascii=False, indent=2))
 
-                    try:
-                        response_content=client.model_call(_client, request_context, model_name, model_extra_body)
-                    except openai.APITimeoutError:
-                        print("超时")
-                        continue
-                    except openai.AuthenticationError:
-                        print("检查API Key")
-                        exit()
-                    except openai.APIConnectionError:
-                        print("连接失败")
-                        continue
-                    except openai.RateLimitError:
-                        print("限流")
-                        continue
-                    
+                    if stream_mode == "1":
+                        try:
+                            pieces=[]
+                            for piece in client.model_call_stream(_client, request_context, model_name, model_extra_body):
+                                pieces.append(piece)
+                                print(piece, end="", flush=True)
+
+                            response_content="".join(pieces)
+
+                        except client.IncompleteResponseError as error:
+                            print("error")
+                            continue
+                        except openai.APITimeoutError:
+                            print("超时")
+                            continue
+                        except openai.AuthenticationError:
+                            print("检查API Key")
+                            exit()
+                        except openai.APIConnectionError:
+                            print("连接失败")
+                            continue
+                        except openai.RateLimitError:
+                            print("限流")
+                            continue
+                    else:
+                        try:
+                            response_content=client.model_call(_client, request_context, model_name, model_extra_body)
+                        except openai.APITimeoutError:
+                            print("超时")
+                            continue
+                        except openai.AuthenticationError:
+                            print("检查API Key")
+                            exit()
+                        except openai.APIConnectionError:
+                            print("连接失败")
+                            continue
+                        except openai.RateLimitError:
+                            print("限流")
+                            continue
+                        
+                        print(response_content)
 
                     if not response_content or not response_content.strip():
                         print("模型无回复")
                         continue
-
-                    print(response_content)
+                        
+                    
                     message_manager.add_messages(context, "user", text)
                     message_manager.add_messages(context,"assistant", response_content)
+
     except KeyboardInterrupt:
         return
     

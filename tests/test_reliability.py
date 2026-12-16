@@ -129,7 +129,7 @@ def test_auth_error_ends_session(monkeypatch, capsys):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "offline-placeholder")
     monkeypatch.setattr(client, "create_client", Mock(return_value=object()))
     call = Mock(side_effect=status_error(openai.AuthenticationError, 401))
-    read_input = Mock(side_effect=["测试问题"])
+    read_input = Mock(side_effect=["0", "测试问题"])
     monkeypatch.setattr(client, "model_call", call)
     monkeypatch.setattr("builtins.input", read_input)
 
@@ -138,7 +138,7 @@ def test_auth_error_ends_session(monkeypatch, capsys):
     except SystemExit as exc:
         assert exc.code in (None, 0)
 
-    assert read_input.call_count == 1
+    assert read_input.call_count == 2
     assert call.call_count == 1
     assert "检查API Key" in capsys.readouterr().out
 

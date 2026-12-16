@@ -33,7 +33,7 @@ def run_cli(monkeypatch, capsys, inputs, outcomes):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "offline-placeholder")
     monkeypatch.setattr(client, "create_client", Mock(return_value=object()))
     monkeypatch.setattr(client, "model_call", fake_model_call)
-    monkeypatch.setattr("builtins.input", Mock(side_effect=inputs))
+    monkeypatch.setattr("builtins.input", Mock(side_effect=["0", *inputs]))
 
     chat_cli.main()
     assert not remaining, "并未消耗所有预设模型结果"
