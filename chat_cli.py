@@ -2,6 +2,7 @@ import message_manager
 import client
 import config
 import openai
+import parse_character_response
 
 import json
 
@@ -30,7 +31,27 @@ def main():
             return
 
         print("选择模式")
-        stream_mode=input("选择模式,使用stream输入1, 不使用stream输入0")
+        stream_mode=input("选择模式,使用stream输入1,使用角色情绪分析输入2, 不使用stream输入0")
+
+        system_prompt = """
+        你是一个游戏角色的情绪分析器。
+        根据用户提供的台词，判断角色的情绪、强度和动作。
+
+        请严格按照 JSON 格式输出。
+
+        emotion 允许值：happy、sad、anxiety
+        intensity 取值范围：0 到 1
+        action 允许值：look_away、nod、smile
+
+        输出示例：
+        {
+            "emotion": "anxiety",
+            "intensity": 0.6,
+            "action": "look_away"
+        }
+        """
+
+
 
         while True:        
             
@@ -58,47 +79,83 @@ def main():
                     print(f"\n第 {turn} 轮请求：{len(request_context)} 条消息")
                     print(json.dumps(request_context, ensure_ascii=False, indent=2))
 
-                    if stream_mode == "1":
-                        try:
-                            pieces=[]
-                            for piece in client.model_call_stream(_client, request_context, model_name, model_extra_body):
-                                pieces.append(piece)
-                                print(piece, end="", flush=True)
+                    match stream_mode:
+                        case "1":
+                            try:
+                                pieces=[]
+                                for piece in client.model_call_stream(_client, request_context, model_name, model_extra_body):
+                                    pieces.append(piece)
+                                    print(piece, end="", flush=True)
 
-                            response_content="".join(pieces)
+                                response_content="".join(pieces)
 
-                        except client.IncompleteResponseError as error:
-                            print("error")
+                            except client.IncompleteResponseError as error:
+                                print(error)
+                                continue
+                            except openai.APITimeoutError:
+                                print("超时")
+                                continue
+                            except openai.AuthenticationError:
+                                print("检查API Key")
+                                exit()
+                            except openai.APIConnectionError:
+                                print("连接失败")
+                                continue
+                            except openai.RateLimitError:
+                                print("限流")
+                                continue
+                        case "2":
+                            try:
+                                message=[{"role": "system", "content": system_prompt}]+request_context
+                                response_content_json=client.model_call_json(_client, message, model_name, model_extra_body)
+                                data=parse_character_response.parse_character_response(response_content_json)
+                                emotion=data['emotion']
+                                intensity=data['intensity']
+                                action=data['action']
+
+                            except client.IncompleteResponseError as error:
+                                print(error)
+                                continue
+                            except openai.APITimeoutError:
+                                print("超时")
+                                continue
+                            except openai.AuthenticationError:
+                                print("检查API Key")
+                                exit()
+                            except openai.APIConnectionError:
+                                print("连接失败")
+                                continue
+                            except openai.RateLimitError:
+                                print("限流")
+                                continue
+                            except json.JSONDecodeError:
+                                print("JSON解析失败")
+                                continue
+                            except  ValueError as error:
+                                print(error)
+                                continue
+
+
+                            print("角色分析结果","\n情绪:",emotion,"\n强度:",intensity, "\n动作:", action)
                             continue
-                        except openai.APITimeoutError:
-                            print("超时")
-                            continue
-                        except openai.AuthenticationError:
-                            print("检查API Key")
-                            exit()
-                        except openai.APIConnectionError:
-                            print("连接失败")
-                            continue
-                        except openai.RateLimitError:
-                            print("限流")
-                            continue
-                    else:
-                        try:
-                            response_content=client.model_call(_client, request_context, model_name, model_extra_body)
-                        except openai.APITimeoutError:
-                            print("超时")
-                            continue
-                        except openai.AuthenticationError:
-                            print("检查API Key")
-                            exit()
-                        except openai.APIConnectionError:
-                            print("连接失败")
-                            continue
-                        except openai.RateLimitError:
-                            print("限流")
-                            continue
-                        
-                        print(response_content)
+
+                        case "0":
+                            try:
+                                response_content=client.model_call(_client, request_context, model_name, model_extra_body)
+                            except openai.APITimeoutError:
+                                print("超时")
+                                continue
+                            except openai.AuthenticationError:
+                                print("检查API Key")
+                                exit()
+                            except openai.APIConnectionError:
+                                print("连接失败")
+                                continue
+                            except openai.RateLimitError:
+                                print("限流")
+                                continue
+                            
+                            print(response_content)
 
                     if not response_content or not response_content.strip():
                         print("模型无回复")

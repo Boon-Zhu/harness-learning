@@ -99,7 +99,7 @@
 
 ## Lesson 1.7 · Streaming 与结构化输出
 
-- 状态：学习中（2026-12-15 开课）。
+- 状态：离线功能与知识验收通过，待学习者确认（2026-12-15 开课）。
 - 教学协助：Level 1 讲解同步迭代、生成器、逐块显示与整轮提交、JSON 解析与业务校验。提供独立示例 `examples/streaming_demo.py`。
 - 离线验证：`env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync python examples/streaming_demo.py` 运行成功。正常台词完整记录，模拟断线时只显示片段，历史保持原样。示例分别展示合法动作、未知动作与残缺 JSON，仅示范动作校验。
 - 待自主实践及验收：先实现同步流式模式并验证中断后历史一致性，再完成一次 JSON 请求及字段、类型、允许值、范围、空白和截断检查。尚未进行本课真实 API 调用、代码审查或知识验收。
@@ -111,3 +111,11 @@
 - 2026-12-16 CLI 复查（Level 2）。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=short`，原 30 项通过，含五种故障后的完整重试请求快照。原显示断言只检查前缀，补充单轮 test_stream_prints_reply_once 后复跑为 30 passed、1 failed，实际输出“青竹青竹”。离线模拟 length 和缺 stop 均显示“半句error”。待区分两种模式的打印、明确失败提示、合并重复异常处理并清理未读取的标志。未调用真实 API。
 - 2026-12-16 学习者修正重复打印后，复跑 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q`，31 passed。无真实 API 调用。单轮模拟显示“青竹”仅一次但末尾未换行，截断及缺 stop 均显示“半句error”，超时显示“半句超时”。普通模式在校验前打印正文，可能显示 None。建议改善提示、移除未读取标志、合并重复捕获。进入 Streaming 知识验收，尚未完成 Lesson 1.7。
 - 2026-12-16 Streaming 三道知识题通过。学习者能解释生成器延迟执行与异常捕获范围、正文和结束信号的独立性、失败片段与正式历史的隔离。补充说明 pieces 的分块形式及 list 中字典之间的逗号。用 run_stream 离线模拟“小明”四轮案例，第二轮发送两段正文后模拟 SDK 超时，第二与第三次请求快照完全相同，第四次为五条按角色交替的消息。未调用真实 API。进入 JSON 解析与业务校验，Streaming 提示改善仍待处理。
+- 2026-12-16 结构化输出任务 A 第一版 Review（基线 `b6113ea`，Lesson 1.7 上半部分已提交）。学习者独立编写 parse_character_response.py。Level 2 提示类型判断方向、排除 bool、顶层对象检查、保留解析异常和成功返回。新增 tests/test_character_response.py。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=line`，45 passed、9 failed。单独运行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q tests/test_character_response.py --tb=no`，14 passed、9 failed。部分拒绝用例因无关字段报错而通过，例如 action 为 fly 时误报 intensity 类型错误。待学习者修正，未调用真实 API。
+- 2026-12-16 任务 A 离线验收通过。学习者自主修正顶层类型错误提示、严格数值类型检查、解析异常传播与成功返回。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --lf tests/test_character_response.py --tb=short`，23 passed；同环境 `pytest -q --tb=short` 全套 54 passed。另用离线脚本核对 20 个非法输入的异常类型或原因，均符合预期。尚未接入任务 B 的 JSON 请求，未调用真实 API。
+- 2026-12-16 任务 B 第一版 Review（Level 2–3）。新增 tests/test_json_mode.py，单独 --collect-only 收集 15 项，尚未通过真实 client 执行。无密钥执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=short`，client.py:56 空分支引发 IndentationError，原有三个测试模块收集失败。单独运行 tests/test_character_response.py 为 23 passed。离线检查 SDK 签名拒绝 response_formate。临时替换整个 client 模块后实测 CLI 能提示超时，成功展示后访问未赋值变量，非法 JSON 和缺字段异常未捕获，流式空白进入下一请求。待学习者修正后再测完整链路。未调用真实 API。
+- 2026-12-16 任务 B 报错定位（Level 2）。`env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=line` 为 60 passed、9 failed，失败集中在 tests/test_json_mode.py。离线验证 client.py:60 检查了整个 response，合法正文也被拒绝。单独替换 model_call_json 返回值后，CLI 在第 111 行提前提取 emotion，下一行对字符串按字段索引报 TypeError；范围和类型错误均误报缺字段。待修正正文检查、字典取值和异常反馈。未调用真实 API。
+- 2026-12-16 任务 B 再次定位（Level 2）。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=short`，62 passed、7 failed。离线单测 client.py:60 的正文判断，非空 JSON 被误报为空，None 调用 strip 抛 AttributeError，空字符串反而被返回，纯空白被拒绝。待学习者修正短路条件。未调用真实 API。
+- 2026-12-16 任务 B 再验。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q`，已有 69 项全部通过。离线验证 None、空串及纯空白被拒绝，合法正文原样返回。模拟模式 2 输入甲、乙、/reset、丙，三次请求角色分别为 system+user、system+user、user。新增 test_analysis_after_reset_keeps_instructions 后同命令附加 --tb=short 得 69 passed、1 failed。Level 2 提示检查系统指令的生命周期。未调用真实 API。
+- 2026-12-17 任务 B 离线回归通过。执行 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=short`，70 passed。独立捕获 SDK 替身收到的消息，甲、乙、/reset、丙共发出三次请求，每次均为同一 system 与当次 user。模式 2 调试打印早于 system 拼接。未调用真实模型或测量缓存命中率。待结构化输出知识验收与学习者确认，HEAD 为 b6113ea，后半课尚未提交。
+- 2026-12-17 结构化输出三道知识题通过。学习者能解释 JSON 格式与业务约束、bool 与 int 的关系，经提示修正短路表达式并解释 None 的保护机制；能按任务选择提示词与解析器，分离固定指令和可清空历史。补充区分 CLI 调度与解析器校验，以及消息结构相同与输入前缀相同。复跑 `env -u DEEPSEEK_API_KEY uv --no-cache --offline run --no-sync pytest -q --tb=short`，70 passed。未调用真实 API，未实测缓存。待学习者确认后进入 Lesson 1.8。
